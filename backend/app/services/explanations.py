@@ -1,0 +1,27 @@
+"""Generate statements only from collected evidence, with source locations."""
+from collections import Counter
+
+def explain_module(mod):
+    facts = []
+    def fact(text, lines=()):
+        facts.append({"id": f"f{len(facts)+1}", "text": text, "lines": sorted(set(lines))})
+    if mod["parse_error"]:
+        fact("Source was read, but the Python parser could not analyze this file.")
+        return facts
+    fact(f"This module contains {len(mod['functions'])} function or method definitions and {len(mod['classes'])} class definitions.")
+    for function in mod["functions"][:8]:
+        params = ", ".join(function["parameters"]) or "no declared parameters"
+        fact(f"Defines {function['qualified_name']} ({params}).", [function["line"]])
+    for cls in mod["classes"][:5]:
+        fact(f"Defines the class {cls['qualified_name']}.", [cls["line"]])
+    for target in mod["dependencies"][:10]:
+        lines = [i["line"] for i in mod["imports"] if target in i["targets"]]
+        fact(f"References the internal module {target} through an import.", lines)
+    if mod["dependents"]:
+        fact(f"{len(mod['dependents'])} other uploaded modules statically import this file.")
+    counts = Counter(c["status"] for c in mod["calls"])
+    if mod["calls"]:
+        fact(f"Found {len(mod['calls'])} call sites: {counts['resolved']} statically resolved, {counts['external']} external, {counts['unresolved']} unresolved.")
+    if mod["docstring"]:
+        fact("The file provides its own module docstring; see the source for the author's description.")
+    return facts

@@ -22,6 +22,8 @@ def safe_path(name: str) -> str:
     if not name or "\\" in name or name.startswith("/") or "\x00" in name:
         raise ArchiveError("Archive contains an unsafe member path.")
     parts = name.rstrip("/").split("/")
+    if len(name) > 512 or len(parts) > 40:
+        raise ArchiveError("Archive contains an excessively long path.")
     if any(p in {"", ".", ".."} or ":" in p or p.endswith((" ", "."))
            or any(ord(c) < 32 for c in p) or WINDOWS_RESERVED.match(p) for p in parts):
         raise ArchiveError("Archive contains an unsafe member path.")

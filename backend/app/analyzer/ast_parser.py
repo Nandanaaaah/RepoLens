@@ -94,6 +94,13 @@ class Collector(ast.NodeVisitor):
         if isinstance(node.ctx, (ast.Store, ast.Del)):
             self.bind(node.id, {"kind": "unknown"})
 
+    def visit_Attribute(self, node):
+        if isinstance(node.ctx, (ast.Store, ast.Del)):
+            name = dotted(node)
+            if name:
+                self.bind(name.split(".")[0], {"kind": "unknown"})
+        self.generic_visit(node)
+
     def visit_Global(self, node):
         for n in node.names:
             self.bind(n, {"kind": "unknown"})
