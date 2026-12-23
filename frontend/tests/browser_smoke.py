@@ -1,0 +1,86 @@
+"""Optional Playwright end-to-end check. Run from repository root."""
+import io, os, subprocess, sys, time, zipfile
+from pathlib import Path
+import httpx
+from playwright.sync_api import sync_playwright
+
+ROOT=Path(__file__).resolve().parents[2]
+PORT=8765
+server=subprocess.Popen([sys.executable,"-m","uvicorn","backend.app.main:app","--host","127.0.0.1","--port",str(PORT)],cwd=ROOT)
+try:
+    for _ in range(40):
+        try:
+            if httpx.get(f"http://127.0.0.1:{PORT}/api/health",timeout=.5,trust_env=False).is_success:break
+        except httpx.HTTPError: pass
+        time.sleep(.15)
+    else: raise RuntimeError("Server did not start")
+    with sync_playwright() as p:
+        options={"headless":True,"args":["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"]}
+        if os.environ.get("CHROMIUM_EXECUTABLE"):
+            options["executable_path"]=os.environ["CHROMIUM_EXECUTABLE"]
+        browser=p.chromium.launch(**options)
+        page=browser.new_page(viewport={"width":1440,"height":960},device_scale_factor=1,accept_downloads=True)
+        errors=[]
+        page.on("pageerror",lambda e:errors.append(str(e)))
+        page.goto(f"http://127.0.0.1:{PORT}/")
+        page.get_by_text("Local engine ready").wait_for()
+        page.screenshot(path=ROOT/"docs/screenshots/01-landing.png",full_page=True)
+        page.get_by_role("button",name="Try example").click()
+        page.get_by_role("heading",name="Repository overview").wait_for(timeout=15000)
+        page.locator(".react-flow__node").first.wait_for()
+        page.wait_for_timeout(700)
+        print("Demo nodes:",page.locator(".react-flow__node").count(), "edges:",page.locator(".react-flow__edge").count())
+        assert page.locator(".react-flow__node").count()==10
+        assert page.locator(".react-flow__edge").count()==11
+        page.screenshot(path=ROOT/"docs/screenshots/02-workspace.png")
+        page.get_by_label("Search files").fill("orders")
+        assert page.locator(".file").count()==1
+        page.locator(".file").first.click()
+        page.get_by_role("heading",name="orders.py",exact=True).wait_for()
+        page.get_by_label("Search files").fill("")
+        page.get_by_role("tab",name="Source").click()
+        assert "def checkout" in page.locator(".source-view").inner_text()
+        page.get_by_role("tab",name="Calls").click()
+        assert page.get_by_text("reserve()",exact=True).count()==1
+        page.get_by_role("button",name="Impact",exact=True).click()
+        assert page.get_by_text("Potentially affected modules").is_visible()
+        page.wait_for_timeout(250)
+        page.screenshot(path=ROOT/"docs/screenshots/03-impact.png")
+        page.get_by_role("button",name="Cycles",exact=True).click()
+        page.wait_for_timeout(300)
+        assert page.locator(".react-flow__node").count()==2
+        page.get_by_role("button",name="Circular dependency report").click()
+        assert page.get_by_text("Group 1",exact=True).is_visible()
+        page.get_by_role("button",name="Circular dependency report").click()
+        page.get_by_role("button",name="Export",exact=False).click()
+        with page.expect_download() as dl:
+            page.get_by_role("link",name="Architecture JSON").click()
+        assert dl.value.suggested_filename=="repolens-report.json"
+        page.get_by_role("button",name="Export",exact=False).click()
+        with page.expect_download() as dl:
+            page.get_by_role("link",name="Offline HTML report").click()
+        assert dl.value.suggested_filename=="repolens-report.html"
+        page.get_by_role("button",name="New analysis").click()
+        page.get_by_role("heading",name="See through your codebase.").wait_for()
+        buffer=io.BytesIO()
+        with zipfile.ZipFile(buffer,"w") as z:
+            z.writestr("a.py","import b\nb.fn()\n")
+            z.writestr("b.py","def fn(): pass\n")
+        page.locator("input[type=file]").set_input_files({"name":"browser-test.zip","mimeType":"application/zip","buffer":buffer.getvalue()})
+        page.get_by_role("heading",name="Repository overview").wait_for()
+        page.locator(".react-flow__node").first.wait_for()
+        assert page.locator(".react-flow__node").count()==2
+        page.locator(".react-flow__node").filter(has_text="b.py").click()
+        page.get_by_role("heading",name="b.py",exact=True).wait_for()
+        assert not errors,errors
+        print("PASS: sample graph, search, inspector, source, calls, impact, cycle report, JSON/HTML downloads, real ZIP upload and graph node selection.")
+        print("Browser JS errors:",errors)
+        page.get_by_role("button",name="New analysis").click()
+        page.set_viewport_size({"width":390,"height":844})
+        page.screenshot(path=ROOT/"docs/screenshots/04-mobile.png",full_page=True)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"),"Mobile landing overflow"
+        print("PASS: mobile landing width")
+        browser.close()
+finally:
+    server.terminate()
+    server.wait(timeout=10)

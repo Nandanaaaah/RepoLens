@@ -1,0 +1,95 @@
+# RepoLens — AI Codebase X-Ray
+
+Understand unfamiliar Python codebases before changing them. RepoLens is a local-first static analysis tool: upload a ZIP, inspect file and function relationships, locate circular imports, estimate potential change impact and export architecture reports. Uploaded source is never executed.
+
+![RepoLens upload workspace](docs/screenshots/01-landing.png)
+
+![RepoLens dependency workspace](docs/screenshots/02-workspace.png)
+
+## Features
+
+- Safe in-memory ZIP reading and bounded analysis worker.
+- Python AST metadata: imports, functions, classes, docstrings, line numbers.
+- Conservative import resolution and function-call candidates with explicit unresolved status.
+- Interactive React Flow directed graph and searchable explorer.
+- Module inspection: code, definitions, calls, import evidence, dependents and impact.
+- NetworkX strongly connected components and reverse reachability.
+- Deterministic evidence descriptions; optional localhost Ollama fact ranking.
+- JSON and offline HTML architecture exports (source bodies excluded).
+
+## Requirements
+
+Python 3.12. Node.js 20+ and npm are needed to rebuild the frontend. A prebuilt frontend is included in the downloadable release; no paid API keys are required.
+
+## Run locally on Windows
+
+Extract the release archive. Open the **RepoLens** folder in VS Code and use its PowerShell terminal:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+```
+
+If you cloned source instead of extracting the prebuilt release, build the UI first:
+
+```powershell
+cd frontend
+npm ci
+npm run build
+cd ..
+```
+
+Start the same-origin local server:
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
+```
+
+Open **http://127.0.0.1:8000** in your browser. Click **Try example** to run the real sample analyzer, or choose a ZIP. Use Ctrl+C in the terminal to stop the server.
+
+Alternatively run `setup.ps1` then `start.ps1` if PowerShell script execution is allowed. The manual commands above do not require changing execution policy.
+
+For Linux/macOS use `python3.12 -m venv .venv` and `.venv/bin/python` in place of the Windows venv executable.
+
+## Demo repositories
+
+- `examples/shop.zip`: ten modules, a deliberate cycle, direct and transitive impact.
+- `examples/minimal.zip`: three modules demonstrating direct function-call resolution.
+- The files are also available in `examples/shop/` and `examples/minimal/` for reading.
+
+## Development and tests
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest backend\tests -v
+```
+
+For live frontend development, start the backend on port 8000 and run `npm run dev` in a second terminal from `frontend/`. Vite proxies the API.
+
+Optional browser smoke test (requires Playwright's browser):
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install playwright
+.\.venv\Scripts\python.exe -m playwright install chromium
+.\.venv\Scripts\python.exe frontend\tests\browser_smoke.py
+```
+
+The browser smoke test uses a separate local server on port 8765 and records screenshots. It can accept a preinstalled Chromium path through the `CHROMIUM_EXECUTABLE` environment variable.
+
+## Optional Ollama
+
+Not needed for analysis. Install a local model separately if desired, start Ollama on its default local port (11434), open a module's Overview, select **Rank evidence with Ollama**, enter an installed local model name and explicitly consent. No new claims from a model are accepted; it can reorder existing verified sentences, and invalid outputs use the deterministic fallback. Ensure your Ollama instance is configured for local-only execution. The live model integration has not been tested with an actual installed model.
+
+## Documentation
+
+- [Architecture and data flow](docs/architecture.md)
+- [Known limitations and security boundaries](docs/limitations.md)
+- [Testing and results](docs/testing.md)
+- [Learning guide, resume wording, interview Q&A](docs/mentor-guide.md)
+
+## Privacy and scope
+
+This release is local-only, not a public multi-user deployment. The worker never executes uploaded source; the API is bound to loopback, and results are held temporarily in memory. A static graph cannot guarantee runtime behavior or breaking changes. Sensitive data can exist inside Python code and metadata even after filename filters. Review uploads and reports accordingly.
+
+## Roadmap
+
+Public GitHub repository URLs, further languages, richer symbol resolution, secure multi-user deployment, embeddings and repository Q&A.

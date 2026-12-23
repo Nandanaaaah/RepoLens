@@ -21,12 +21,33 @@ from .services.report_generator import export_json, export_html
 from .services.ollama_client import local_explanation
 
 ROOT = Path(__file__).resolve().parents[2]
-app = FastAPI(title="RepoLens", version="0.1.0")
+@asynccontextmanager
+async def lifespan(app):
+    async def reaper():
+        while True:
+            await asyncio.sleep(60)
+            cleanup()
+    task = asyncio.create_task(reaper())
+    try:
+        yield
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+app = FastAPI(title="RepoLens", version="0.1.0", lifespan=lifespan)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver", "[::1]"])
 store = OrderedDict()
 analysis_lock = asyncio.Lock()
 TTL = 3600
 MAX_RESULTS = 3
+
+@app.middleware("http")
+async def privacy_headers(request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
 
 def cleanup():
     now = time.monotonic()
@@ -115,7 +136,15 @@ def module_impact(key: str, module_id: str):
 
 @app.post("/api/analyses/{key}/explain")
 async def explain(key: str, request: Request):
-    data = await request.json()
+    raw = bytearray()
+    async for chunk in request.stream():
+        if len(raw) + len(chunk) > 4096:
+            raise HTTPException(413, "AI explanation request is too large.")
+        raw.extend(chunk)
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        raise HTTPException(400, "Invalid JSON.")
     if not isinstance(data, dict) or data.get("consent") is not True:
         raise HTTPException(400, "Explicit consent is required for local AI.")
     if not isinstance(data.get("module"), str) or not isinstance(data.get("model"), str):

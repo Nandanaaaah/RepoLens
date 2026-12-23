@@ -22,6 +22,10 @@ def explain_module(mod):
     counts = Counter(c["status"] for c in mod["calls"])
     if mod["calls"]:
         fact(f"Found {len(mod['calls'])} call sites: {counts['resolved']} statically resolved, {counts['external']} external, {counts['unresolved']} unresolved.")
+    for call in [c for c in mod["calls"] if c["status"] == "resolved"][:6]:
+        path, function = call["target"].split("::", 1)
+        function = function.rsplit("@", 1)[0]
+        fact(f"The call to {call['name']} can be statically linked to {function} in {path}.", [call["line"]])
     if mod["docstring"]:
         fact("The file provides its own module docstring; see the source for the author's description.")
     return facts

@@ -1,0 +1,46 @@
+# RepoLens architecture
+
+```mermaid
+flowchart TD
+  U[React workspace] -->|Raw ZIP over local HTTP| API[FastAPI]
+  API -->|Bounded bytes and timeout| W[Disposable Python worker]
+  W --> Z[ZIP validation / read in memory]
+  Z --> A[AST metadata collector]
+  A --> I[Module and lexical binding index]
+  I --> R[Import / call resolution]
+  R --> G[NetworkX directed graph]
+  G --> E[Evidence summaries]
+  E --> API
+  API --> U
+  U -->|Selected module| P[Inspector / impact]
+  API -->|Explicit consent only| O[Optional localhost Ollama: ranks existing facts]
+  API --> J[JSON and offline HTML]
+```
+
+## Data contract
+
+- A module's ID is its normalized relative path.
+- A function's ID includes the module path, qualified name and starting line.
+- Each import keeps its name, alias, scope, line, classification and internal targets.
+- Each dependency edge points **importer → imported** and contains supporting import lines.
+- Each call keeps its name, line, scope, status and a target only when a supported binding resolves.
+- Circular groups are strongly connected components with multiple members or explicit self loops.
+- Impact is the set of graph ancestors, split into immediate predecessors and remaining ancestors.
+- The source text is returned to the local UI but is omitted from architecture exports.
+- Temporary analysis sessions are UUID-keyed, max 3 results, TTL one hour.
+
+## Main files
+
+| File | Responsibility |
+|---|---|
+| `archive_reader.py` | Validate ZIP metadata and read eligible text without extraction. |
+| `ast_parser.py` | Walk syntax tree and collect names/scopes/imports/calls. |
+| `import_resolver.py` | Find known module paths; distinguish stdlib/external/unresolved. |
+| `call_resolver.py` | Resolve conservative static candidate function bindings. |
+| `graph_engine.py` | NetworkX strongly connected components and ancestors. |
+| `pipeline.py` | Build result and evidence records. |
+| `worker.py` | Disposable parser process with time and optional POSIX resource caps. |
+| `main.py` | HTTP API, TTL and same-origin static frontend. |
+| `report_generator.py` | Escape and export metadata. |
+| `ollama_client.py` | Optional local model orders verified facts; no generated claims accepted. |
+| `frontend/src/main.jsx` | React Flow canvas, explorer, inspector and controls. |

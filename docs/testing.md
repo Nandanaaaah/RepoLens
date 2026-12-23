@@ -1,0 +1,29 @@
+# Verification record
+
+Environment: Python 3.12.16, Node.js 24.24.0, Vite 6.4.6, Chromium headless in Linux.
+
+## Backend pytest
+
+Command: `python -m pytest backend/tests -q`
+
+Result: **38 passed, 2 warnings**. Warnings originated from installed pytest/AnyIO compatibility and FastAPI/Starlette TestClient deprecations, not failing application assertions.
+
+Coverage of scenarios: valid ZIP, malformed archives, traversal and Windows path ambiguity, duplicate case paths, symlink, size limits, ignored credentials and build directories, non-execution sentinel, AST definitions, alias and relative import resolution, dynamic and ambiguous calls, syntax errors, circular groups and self loops, impact, no invented external edges, escaped reports, end-to-end API, API rejection, demo, Ollama fallback and consent.
+
+## Frontend production build
+
+Command: `npm run build` from `frontend`.
+
+Result: **Passed** (Vite production build).
+
+## Browser smoke test
+
+Command: `python frontend/tests/browser_smoke.py` with a compatible local headless Chromium executable.
+
+Result: **Passed.** Real demo produced 10 module nodes and 11 edges; file search, selection, source view, calls inspection, impact filter, circular group filter/report, JSON and HTML downloads, actual ZIP upload and graph node selection all worked. No browser JavaScript errors were recorded. Mobile landing had no horizontal overflow.
+
+Screenshots in `docs/screenshots/` are captured from the running application, with the bundled demonstration data.
+
+## Not verified
+
+Live local Ollama model generation, actual Windows host execution, high-concurrency/public deployment and large real-world repositories. The Python test client emitted two dependency deprecation warnings; they do not invalidate tests. Static-analysis approximations are documented in limitations.
