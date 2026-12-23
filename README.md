@@ -1,5 +1,9 @@
 # RepoLens — AI Codebase X-Ray
 
+**[Launch RepoLens online](https://repolens-my4a.onrender.com/)** · [Setup for private/local analysis](#run-locally-on-windows)
+
+The live app is hosted on Render’s free plan. The first request after inactivity may take a minute. For a quick tour, choose the Python or web sample. Both sample workflows, dependency inspection, change impact, circular dependency reporting and JSON report download were verified on the deployed site.
+
 Understand unfamiliar multi-language codebases before changing them. RepoLens is a local-first static analysis tool: select a source folder or upload a ZIP, inspect file and function relationships, locate circular imports, estimate potential change impact and export architecture reports. Uploaded source is never executed.
 
 ![RepoLens upload workspace](docs/screenshots/01-landing.png)
