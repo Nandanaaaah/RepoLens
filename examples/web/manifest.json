@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "RepoLens Web Demo",
+  "version": "1.0.0",
+  "action": {
+    "default_popup": "index.html"
+  },
+  "background": {
+    "service_worker": "src/background.js",
+    "type": "module"
+  },
+  "content_scripts": [{
+    "matches": ["https://example.com/*"],
+    "js": ["src/content.js"],
+    "css": ["styles/main.css"]
+  }]
+}

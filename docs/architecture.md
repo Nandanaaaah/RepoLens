@@ -5,9 +5,9 @@ flowchart TD
   U[React workspace] -->|Raw ZIP over local HTTP| API[FastAPI]
   API -->|Bounded bytes and timeout| W[Disposable Python worker]
   W --> Z[ZIP validation / read in memory]
-  Z --> A[AST metadata collector]
-  A --> I[Module and lexical binding index]
-  I --> R[Import / call resolution]
+  Z --> A[Python AST and web parser dispatch]
+  A --> I[Python module / JS lexical and path index]
+  I --> R[Import / path / call resolution]
   R --> G[NetworkX directed graph]
   G --> E[Evidence summaries]
   E --> API
@@ -44,3 +44,11 @@ flowchart TD
 | `report_generator.py` | Escape and export metadata. |
 | `ollama_client.py` | Optional local model orders verified facts; no generated claims accepted. |
 | `frontend/src/main.jsx` | React Flow canvas, explorer, inspector and controls. |
+
+## Multi-language dispatch (v0.2.0)
+
+- `languages.py`: supported file suffixes and common schema.
+- `js_parser.py`: Tree-sitter JavaScript/JSX/TypeScript/TSX parse; declarations, literal references and conservative scope bindings.
+- `web_parser.py`: HTMLParser file references, Tree-sitter CSS @imports, selected JSON manifest/package metadata.
+- `web_resolver.py`: exact/unambiguous file paths and explicit export-based call candidates.
+- Result schema 1.1 adds a language to each module and a repository-level language count. Web edge records include reference kinds. Config references may carry a field path and a null source line if not uniquely located.

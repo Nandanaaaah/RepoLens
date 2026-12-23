@@ -31,3 +31,11 @@ Live local Ollama model generation, actual Windows host execution, high-concurre
 ## Self-analysis
 
 A ZIP containing RepoLens's backend Python source, backend tests and the minimal demo was analyzed directly using the core pipeline. It produced 20 modules, 19 internal dependency edges, 87 function/method definitions, 3 classes, 541 call sites (96 resolved, 357 unresolved, 88 external), and no parse errors in approximately 0.031 seconds in this environment. This is not a scalability benchmark.
+
+## v0.2.0 mixed-language release
+
+- **66 pytest cases passed**, including all 38 original tests and 28 new cases for JSX/TSX and JS/TS extensions, imports/aliases/exports, shadowing, CommonJS, dynamic imports, circular groups, HTML/CSS references, JSON configuration, ignored assets, non-execution and web API reports. Same two dependency warnings.
+- Vite production build passed.
+- Browser smoke test passed both real demo workflows, language filtering, Python and mixed JS/TS/HTML ZIP uploads, module selection, call resolution, graph inspection, impact and circular reports, exports, responsive landing. Zero browser JavaScript errors.
+- The web example yielded 10 files in 5 formats, 12 reference edges, 6 function definitions, 6 resolved call sites and 2 unresolved calls.
+- Successfully downloaded prebuilt Windows 64-bit CPython 3.13 wheels of tree-sitter 0.26.1, tree-sitter-javascript 0.25.0, tree-sitter-typescript 0.23.2, and tree-sitter-css 0.25.0. Actual Windows/Python 3.13 execution is still unverified.

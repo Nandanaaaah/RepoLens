@@ -6,6 +6,7 @@ import tokenize
 import zipfile
 from pathlib import PurePosixPath
 from ..config import LIMITS, Limits
+from .languages import language_for
 
 class ArchiveError(ValueError):
     pass
@@ -61,18 +62,18 @@ def read_repository(data: bytes, limits: Limits = LIMITS) -> dict:
                     raise ArchiveError("Encrypted ZIP members are not supported.")
                 if info.is_dir():
                     continue
-                if ignored(path) or not path.endswith(".py"):
+                if ignored(path) or not language_for(path):
                     skipped += 1
                     continue
                 if info.file_size > limits.file_bytes:
-                    warnings.append(f"Skipped oversized Python file: {path}")
+                    warnings.append(f"Skipped oversized source file: {path}")
                     skipped += 1
                     continue
                 candidates.append((path, info))
             if len(candidates) > limits.python_files:
-                raise ArchiveError("Archive contains too many Python files.")
+                raise ArchiveError("Archive contains too many supported source files.")
             if not candidates:
-                raise ArchiveError("No eligible Python source files found.")
+                raise ArchiveError("No eligible source files found. Supported: Python, JavaScript, TypeScript, HTML, CSS, manifest.json and package.json.")
             # GitHub archives usually contain a single wrapper folder.
             paths = [p for p, _ in candidates]
             root = paths[0].split("/")[0]
@@ -81,7 +82,7 @@ def read_repository(data: bytes, limits: Limits = LIMITS) -> dict:
             files, total = {}, 0
             for path, info in sorted(candidates, key=lambda item: item[0]):
                 if total + info.file_size > limits.source_bytes:
-                    raise ArchiveError("Repository exceeds the 16 MiB Python source limit.")
+                    raise ArchiveError("Repository exceeds the 16 MiB source limit.")
                 with archive.open(info) as member:
                     raw = member.read(min(limits.file_bytes, limits.source_bytes - total) + 1)
                     if len(raw) != info.file_size or len(raw) > limits.file_bytes:
@@ -89,13 +90,16 @@ def read_repository(data: bytes, limits: Limits = LIMITS) -> dict:
                 total += len(raw)
                 relative = path[len(root)+1:] if wrapper else path
                 try:
-                    enc, _ = tokenize.detect_encoding(io.BytesIO(raw).readline)
-                    files[relative] = raw.decode(enc)
+                    if language_for(path) == "Python":
+                        enc, _ = tokenize.detect_encoding(io.BytesIO(raw).readline)
+                        files[relative] = raw.decode(enc)
+                    else:
+                        files[relative] = raw.decode("utf-8-sig")
                 except (UnicodeError, SyntaxError, LookupError):
-                    warnings.append(f"Could not decode Python file: {relative}")
+                    warnings.append(f"Could not decode source file: {relative}")
                     skipped += 1
             if not files:
-                raise ArchiveError("No readable Python source files found.")
+                raise ArchiveError("No readable supported source files found.")
             return {"files": files, "skipped": skipped, "warnings": warnings,
                     "source_bytes": total}
     except (zipfile.BadZipFile, NotImplementedError, RuntimeError, OSError, EOFError) as exc:

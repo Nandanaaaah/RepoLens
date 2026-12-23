@@ -4,11 +4,11 @@ from collections import Counter
 def explain_module(mod):
     facts = []
     def fact(text, lines=()):
-        facts.append({"id": f"f{len(facts)+1}", "text": text, "lines": sorted(set(lines))})
+        facts.append({"id": f"f{len(facts)+1}", "text": text, "lines": sorted(set(line for line in lines if line is not None))})
     if mod["parse_error"]:
-        fact("Source was read, but the Python parser could not analyze this file.")
+        fact("Source was read, but its parser could not analyze this file.")
         return facts
-    fact(f"This module contains {len(mod['functions'])} function or method definitions and {len(mod['classes'])} class definitions.")
+    fact(f"This {mod.get('language','Python')} file contains {len(mod['functions'])} function or method definitions and {len(mod['classes'])} class definitions.")
     for function in mod["functions"][:8]:
         params = ", ".join(function["parameters"]) or "no declared parameters"
         fact(f"Defines {function['qualified_name']} ({params}).", [function["line"]])
@@ -16,9 +16,9 @@ def explain_module(mod):
         fact(f"Defines the class {cls['qualified_name']}.", [cls["line"]])
     for target in mod["dependencies"][:10]:
         lines = [i["line"] for i in mod["imports"] if target in i["targets"]]
-        fact(f"References the internal module {target} through an import.", lines)
+        fact(f"References the internal module {target} through a static reference.", lines)
     if mod["dependents"]:
-        fact(f"{len(mod['dependents'])} other uploaded modules statically import this file.")
+        fact(f"{len(mod['dependents'])} other uploaded modules statically reference this file.")
     counts = Counter(c["status"] for c in mod["calls"])
     if mod["calls"]:
         fact(f"Found {len(mod['calls'])} call sites: {counts['resolved']} statically resolved, {counts['external']} external, {counts['unresolved']} unresolved.")

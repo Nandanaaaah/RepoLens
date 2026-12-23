@@ -33,9 +33,13 @@ The ZIP reader validates paths, rejects traversal and links, checks metadata and
 7. **What if the ZIP is malicious?** Limit compressed/decompressed data, entries, file size, source bytes, extracted evidence and runtime. Run analysis in a disposable worker.
 8. **What makes the AI evidence-based?** Deterministic facts come directly from AST and graph evidence. Optional Ollama may rank existing fact IDs only; invalid output falls back.
 9. **Why no database?** Local temporary analysis has a small bounded in-memory lifecycle; a persistent database would complicate privacy and setup.
-10. **What would you improve?** More robust cross-module symbol resolution, broader language support, package layout handling, large-graph clustering, then secure deployment.
+10. **What would you improve?** More robust cross-module symbol resolution, additional language support, package layout handling, large-graph clustering, then secure deployment.
 
 ## Resume description
 
-RepoLens — AI Codebase X-Ray | Python, AST, NetworkX, FastAPI, React, React Flow  
-Built a local static-analysis workbench that parses Python ZIP repositories without executing source, resolves supported import and call relationships, visualizes dependency graphs, identifies strongly connected components and estimates change impact through reverse graph traversal. Added evidence-linked module inspection, secure archive limits and portable reports.
+RepoLens — AI Codebase X-Ray | Python, AST, Tree-sitter, NetworkX, FastAPI, React, React Flow  
+Built a local static-analysis workbench that parses mixed Python and web-language ZIP repositories without executing source, resolves supported import and call relationships, visualizes dependency graphs, identifies strongly connected components and estimates change impact through reverse graph traversal. Added evidence-linked module inspection, secure archive limits and portable reports.
+
+## Explaining the multi-language upgrade
+
+Python AST works only for Python. Tree-sitter parses JavaScript and TypeScript using language grammars. A shared file/reference schema lets NetworkX consume relationships regardless of the parser. HTMLParser identifies literal script/stylesheet paths, and CSS grammar nodes identify @imports. Browser extension manifests provide declarative references; JSON and scripts are never executed. File-level resolution and function-level resolution are separate: a known import target does not prove the actual runtime function binding.

@@ -34,7 +34,7 @@ async def lifespan(app):
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
 
-app = FastAPI(title="RepoLens", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="RepoLens", version="0.2.0", lifespan=lifespan)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver", "[::1]"])
 store = OrderedDict()
 analysis_lock = asyncio.Lock()
@@ -92,7 +92,7 @@ async def analyze(data, name):
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "version": "0.1.0", "mode": "local"}
+    return {"status": "ok", "version": "0.2.0", "mode": "local"}
 
 @app.post("/api/analyses")
 async def upload(request: Request, name: str = Query("repository.zip", max_length=120)):
@@ -109,12 +109,14 @@ async def upload(request: Request, name: str = Query("repository.zip", max_lengt
     return await analyze(bytes(content), name.removesuffix(".zip"))
 
 @app.post("/api/demo")
-async def demo():
+async def demo(example: str = Query("shop", pattern="^(shop|web)$")):
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
-        for path in sorted((ROOT / "examples" / "shop").rglob("*.py")):
-            archive.write(path, path.relative_to(ROOT / "examples" / "shop"))
-    return await analyze(buffer.getvalue(), "sample-shop")
+        root = ROOT / "examples" / example
+        for path in sorted(root.rglob("*")):
+            if path.is_file() and "__pycache__" not in path.parts:
+                archive.write(path, path.relative_to(root))
+    return await analyze(buffer.getvalue(), "sample-" + example)
 
 @app.get("/api/analyses/{key}")
 def result(key: str):

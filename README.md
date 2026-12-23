@@ -1,15 +1,16 @@
 # RepoLens — AI Codebase X-Ray
 
-Understand unfamiliar Python codebases before changing them. RepoLens is a local-first static analysis tool: upload a ZIP, inspect file and function relationships, locate circular imports, estimate potential change impact and export architecture reports. Uploaded source is never executed.
+Understand unfamiliar multi-language codebases before changing them. RepoLens is a local-first static analysis tool: upload a ZIP, inspect file and function relationships, locate circular imports, estimate potential change impact and export architecture reports. Uploaded source is never executed.
 
 ![RepoLens upload workspace](docs/screenshots/01-landing.png)
 
-![RepoLens dependency workspace](docs/screenshots/02-workspace.png)
+![RepoLens web dependency workspace](docs/screenshots/05-web-workspace.png)
 
 ## Features
 
 - Safe in-memory ZIP reading and bounded analysis worker.
-- Python AST metadata: imports, functions, classes, docstrings, line numbers.
+- Python AST metadata plus Tree-sitter JavaScript, JSX, TypeScript and TSX parsing; HTML/CSS and selected JSON configuration references.
+- Mixed-language graphs and per-language file filtering, including browser extension manifest references.
 - Conservative import resolution and function-call candidates with explicit unresolved status.
 - Interactive React Flow directed graph and searchable explorer.
 - Module inspection: code, definitions, calls, import evidence, dependents and impact.
@@ -19,14 +20,14 @@ Understand unfamiliar Python codebases before changing them. RepoLens is a local
 
 ## Requirements
 
-Python 3.12. Node.js 20+ and npm are needed to rebuild the frontend. A prebuilt frontend is included in the downloadable release; no paid API keys are required.
+Python 3.12 (tested) or Python 3.13 (Windows parser wheels verified; run locally to confirm). Node.js 20+ and npm are needed to rebuild the frontend. A prebuilt frontend is included in the downloadable release; no paid API keys are required.
 
 ## Run locally on Windows
 
 Extract the release archive. Open the **RepoLens** folder in VS Code and use its PowerShell terminal:
 
 ```powershell
-py -3.12 -m venv .venv
+py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
 ```
 
@@ -45,9 +46,9 @@ Start the same-origin local server:
 .\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Open **http://127.0.0.1:8000** in your browser. Click **Try example** to run the real sample analyzer, or choose a ZIP. Use Ctrl+C in the terminal to stop the server.
+Open **http://127.0.0.1:8000** in your browser. Click **Try example** for the web project, **Try Python sample** for the Python demo, or choose a ZIP. Use Ctrl+C in the terminal to stop the server.
 
-Alternatively run `setup.ps1` then `start.ps1` if PowerShell script execution is allowed. The manual commands above do not require changing execution policy.
+Alternatively run `setup.ps1` (defaults to Python 3.13; use `-PythonVersion 3.12` when needed) then `start.ps1` if PowerShell script execution is allowed. The manual commands above do not require changing execution policy.
 
 For Linux/macOS use `python3.12 -m venv .venv` and `.venv/bin/python` in place of the Windows venv executable.
 
@@ -55,7 +56,8 @@ For Linux/macOS use `python3.12 -m venv .venv` and `.venv/bin/python` in place o
 
 - `examples/shop.zip`: ten modules, a deliberate cycle, direct and transitive impact.
 - `examples/minimal.zip`: three modules demonstrating direct function-call resolution.
-- The files are also available in `examples/shop/` and `examples/minimal/` for reading.
+- `examples/web.zip`: ten files across JavaScript, TypeScript, HTML, CSS and browser extension manifest JSON; twelve dependency edges.
+- The files are also available in the corresponding example folders for reading.
 
 ## Development and tests
 
@@ -92,7 +94,7 @@ This release is local-only, not a public multi-user deployment. The worker never
 
 ## Roadmap
 
-Public GitHub repository URLs, further languages, richer symbol resolution, secure multi-user deployment, embeddings and repository Q&A.
+Public GitHub repository URLs, Java/C/C++/other parsers, richer symbol resolution, secure multi-user deployment, embeddings and repository Q&A.
 
 ## Git history
 
