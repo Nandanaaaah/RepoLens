@@ -5,6 +5,7 @@ import dagre from '@dagrejs/dagre';
 import { ArrowUpRight,ArrowRight,ArrowLeft, Upload, FileCode2, FolderOpen, Search, GitFork, Network, ShieldCheck, Download, AlertTriangle, Layers3, Code2, ChevronDown, ChevronRight, CircleDot, X, LoaderCircle, PanelRight, ScanLine, Workflow, Check, Terminal, RotateCcw, BrainCircuit, FileJson, FileText, Link2, Braces, CircleHelp, Trash2 } from 'lucide-react';
 import '@xyflow/react/dist/style.css';
 import './styles.css';
+import {prepareFolder, ZIP_LIMIT} from './folderUpload';
 
 const API='/api';
 const short = p => p?.split('/').pop() || '';
@@ -25,20 +26,22 @@ async function request(path, options={}){
 function Logo(){return <span className="logo"><span className="logo-mark"><ScanLine size={23} strokeWidth={2.6}/><i/></span><span>Repo<span className="lime">Lens</span></span></span>}
 function IconButton({icon:Icon,children,onClick,className='',disabled=false,title}){return <button type="button" className={'button '+className} onClick={onClick} disabled={disabled} title={title}>{Icon&&<Icon size={16}/>} {children}</button>}
 function PreviewGraph(){return <div className="preview-map" aria-hidden="true"><div className="map-toolbar"><span><Network size={15}/> DEPENDENCY MAP</span><span className="map-dot">Web project</span></div><svg viewBox="0 0 530 300" className="preview-svg"><defs><pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".9" fill="#394331"/></pattern></defs><rect width="530" height="300" fill="url(#dots)"/><g fill="none" stroke="#53664b" strokeWidth="1.6"><path d="M265 66 V90 H125 V121 M265 66 V90 H401 V121 M401 165 V201 H265 V235 M125 165 V201 H100 V235"/></g><g fontFamily="ui-monospace, monospace" fontSize="12"><g><rect x="202" y="22" width="126" height="44" rx="8" fill="#242d1d" stroke="#9aed65"/><text x="218" y="48" fill="#bdf998">▣ index.html</text></g><g><rect x="62" y="121" width="126" height="44" rx="8" fill="#1a1f17" stroke="#56634d"/><text x="77" y="147" fill="#e5eadf">▣ main.js</text></g><g><rect x="338" y="121" width="126" height="44" rx="8" fill="#1a1f17" stroke="#56634d"/><text x="352" y="147" fill="#e5eadf">▣ main.css</text></g><g><rect x="202" y="235" width="126" height="44" rx="8" fill="#1a1f17" stroke="#56634d"/><text x="213" y="261" fill="#e5eadf">▣ base.css</text></g><g><rect x="37" y="235" width="126" height="44" rx="8" fill="#1a1f17" stroke="#56634d"/><text x="47" y="261" fill="#e5eadf">▣ utils.js</text></g></g></svg><div className="map-caption"><span><span className="status-dot"/> Static import evidence</span><span>Illustrative preview</span></div></div>}
-function Landing({onFile,onDemo,busy,error,health}){
-  const input=useRef(null),[drag,setDrag]=useState(false);
+function Landing({onFile,onFolder,onDemo,busy,error,health,progress}){
+  const input=useRef(null),folderInput=useRef(null),[drag,setDrag]=useState(false);
   const file=f=>{if(f&&!busy)onFile(f)};
   return <div className="landing"><header className="landing-nav"><Logo/><span className="nav-spacer"/><a href="#how-it-works">How it works</a><span className="local-tag"><span className={'status-dot '+(health?'':'offline')}/>{health?'Local engine ready':'Local engine offline'}</span><IconButton className="primary small" icon={ArrowUpRight} onClick={()=>onDemo("web")} disabled={busy}>Try example</IconButton></header>
     <main className="landing-main"><div className="hero">
       <div className="hero-copy"><div className="kicker"><span className="status-dot"/> MULTI-LANGUAGE CODEBASE ANALYSIS</div><h1>See through<br/>your <span className="lime">codebase.</span></h1><p>Explore the relationships hidden inside an unfamiliar repository. Understand its architecture before you change a single line.</p>
       <div className={'dropzone '+(drag?'dragging':'')} onDragOver={e=>{e.preventDefault();setDrag(true)}} onDragLeave={()=>setDrag(false)} onDrop={e=>{e.preventDefault();setDrag(false);file(e.dataTransfer.files[0])}}>
-        <div className="upload-icon"><Upload size={22}/></div><div><strong>Upload a repository</strong><small>ZIP archive · Up to 20 MiB</small></div>
-        <button className="button primary" onClick={()=>input.current.click()} disabled={busy}>{busy?<LoaderCircle className="spinner" size={17}/>:<>Choose ZIP <ArrowUpRight size={16}/></>}</button>
+        <div className="upload-description"><div className="upload-icon"><FolderOpen size={22}/></div><div><strong>Choose your project</strong><small>Folders: source only · ZIP: up to 250 MiB</small></div></div>
+        <div className="upload-actions"><button className="button primary" onClick={()=>folderInput.current.click()} disabled={busy}><FolderOpen size={16}/> Choose folder <ArrowUpRight size={15}/></button><button className="button" onClick={()=>input.current.click()} disabled={busy}><Upload size={16}/> Choose ZIP</button></div>
+        <p className="upload-hint">Folder selection skips datasets, images, virtual environments and generated files before upload.</p>
+        <input ref={folderInput} type="file" webkitdirectory="" multiple aria-label="Repository folder" hidden onChange={e=>{const files=Array.from(e.target.files);e.target.value='';if(files.length&&!busy)onFolder(files)}}/>
         <input ref={input} type="file" accept=".zip,application/zip" aria-label="Repository ZIP" hidden onChange={e=>{file(e.target.files[0]);e.target.value=''}}/>
       </div>
       {error&&<div role="alert" className="error"><AlertTriangle size={17}/>{error}</div>}
       <div className="supported-languages" aria-label="Supported file types">{Object.keys(LANGUAGE_COLORS).map(lang=><LangMark key={lang} language={lang}/>)}</div>
-      {busy?<p className="working" role="status"><LoaderCircle className="spinner" size={15}/> Reading, parsing and mapping your repository…</p>:<div className="sample-actions"><button className="text-button" onClick={()=>onDemo('shop')}>Try Python sample <ArrowRight size={15}/></button><button className="text-button" onClick={()=>onDemo('web')}>Try web sample <ArrowRight size={15}/></button></div>}
+      {busy?<p className="working" role="status"><LoaderCircle className="spinner" size={15}/> {progress||"Reading, parsing and mapping your repository…"}</p>:<div className="sample-actions"><button className="text-button" onClick={()=>onDemo('shop')}>Try Python sample <ArrowRight size={15}/></button><button className="text-button" onClick={()=>onDemo('web')}>Try web sample <ArrowRight size={15}/></button></div>}
       <div className="privacy"><ShieldCheck size={16}/> Your source stays local. No code execution. No API keys.</div></div>
       <div className="hero-visual"><div className="visual-header"><div><span className="tiny-label">REPOLENS WORKSPACE</span><strong>Architecture, made visible.</strong></div><span className="visual-symbol"><Workflow size={22}/></span></div><PreviewGraph/><div className="visual-bottom"><div><GitFork size={18}/><span>Import graph</span></div><div><Layers3 size={18}/><span>Change impact</span></div><div><Code2 size={18}/><span>Source evidence</span></div></div></div>
     </div><section id="how-it-works" className="how"><h2>From source to insight.</h2><div className="how-grid">{[{Icon:FileCode2,title:'Read',desc:'Language-specific parsers extract definitions, imports and web references without running source.'},{Icon:Network,title:'Connect',desc:'Graph traversal maps internal dependencies, circular groups and dependent modules.'},{Icon:ShieldCheck,title:'Inspect',desc:'Review source evidence and potential change impact. Export architecture reports.'}].map(({Icon,title,desc})=><article key={title}><Icon size={23}/><h3>{title}</h3><p>{desc}</p></article>)}</div></section></main><footer><Logo/><span>Local-first · Static analysis · Multi-language</span></footer></div>
@@ -103,7 +106,7 @@ function Inspector({mod,result,onSelect,tab,setTab}){
 }
 function Workspace({result,onReset}){
   const [selected,setSelected]=useState(result.modules.find(m=>/^(main|index|app)\.(py|js|jsx|ts|tsx|html)$/.test(short(m.path)))?.id||result.modules[0]?.id);
-  const [query,setQuery]=useState(''),[filter,setFilter]=useState('all'),[tab,setTab]=useState('Overview'),[report,setReport]=useState(false),[cyclesOpen,setCyclesOpen]=useState(false),[warningOpen,setWarningOpen]=useState(false);
+  const [query,setQuery]=useState(''),[filter,setFilter]=useState(result.modules.length>150?'neighbors':'all'),[tab,setTab]=useState('Overview'),[report,setReport]=useState(false),[cyclesOpen,setCyclesOpen]=useState(false),[warningOpen,setWarningOpen]=useState(false);
   const [hiddenFolders,setHiddenFolders]=useState(new Set());const [languageFilter,setLanguageFilter]=useState("all");
   const mod=result.modules.find(m=>m.id===selected);
   const select=id=>{setSelected(id);};
@@ -121,15 +124,26 @@ function Workspace({result,onReset}){
     <div className="work-footer"><span>RepoLens · Static analysis only</span><span>Temporary session · Results expire after 1 hour</span></div></div>
 }
 function App(){
-  const [result,setResult]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[health,setHealth]=useState(false);
+  const [result,setResult]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[health,setHealth]=useState(false),[progress,setProgress]=useState('');
   useEffect(()=>{request('/health').then(()=>setHealth(true)).catch(()=>setHealth(false))},[]);
-  const analyze=async(file,example="shop")=>{
-    setError('');
-    if(file&&(!file.name.toLowerCase().endsWith('.zip')||file.size>20*1024*1024)){setError('Choose a ZIP file smaller than 20 MiB.');return}
+  const analyze=async(file,example="shop",folderFiles=null)=>{
+    setError('');setProgress('');
+    if(file&&!file.name.toLowerCase().endsWith('.zip')){setError('Choose a ZIP archive or select your project folder.');return}
+    if(file&&file.size>ZIP_LIMIT){setError('ZIP is larger than 250 MiB. Use Choose folder to analyse only supported source files instead.');return}
     setBusy(true);
-    try{const data=file?await request('/analyses?name='+encodeURIComponent(file.name),{method:'POST',headers:{'Content-Type':'application/zip'},body:file}):await request('/demo?example='+encodeURIComponent(example),{method:'POST'});setResult(data);window.scrollTo(0,0)}catch(e){setError(e.message)}finally{setBusy(false)}
+    try{
+      let prefiltered=0,oversized=0;
+      if(folderFiles){
+        setProgress('Finding supported source files…');
+        const prepared=await prepareFolder(folderFiles,setProgress);
+        file=prepared.zip;prefiltered=prepared.skipped;oversized=prepared.oversized;
+        setProgress('Analysing '+prepared.count+' source files · '+prefiltered+' other files skipped…');
+      }else setProgress(file?'Reading ZIP and mapping source files…':'Analysing example repository…');
+      const data=file?await request('/analyses?name='+encodeURIComponent(file.name)+'&prefiltered='+prefiltered+'&oversized='+oversized,{method:'POST',headers:{'Content-Type':'application/zip'},body:file}):await request('/demo?example='+encodeURIComponent(example),{method:'POST'});
+      setResult(data);window.scrollTo(0,0)
+    }catch(e){setError(e.message)}finally{setBusy(false);setProgress('')}
   };
   const reset=async()=>{if(result){try{await request('/analyses/'+result.id,{method:'DELETE'})}catch{}}setResult(null);setError('')};
-  return result?<Workspace key={result.id} result={result} onReset={reset}/>:<Landing onFile={analyze} onDemo={(example)=>analyze(null,example)} busy={busy} error={error} health={health}/>;
+  return result?<Workspace key={result.id} result={result} onReset={reset}/>:<Landing onFile={analyze} onFolder={files=>analyze(null,"shop",files)} progress={progress} onDemo={(example)=>analyze(null,example)} busy={busy} error={error} health={health}/>;
 }
 createRoot(document.getElementById('root')).render(<App/>);

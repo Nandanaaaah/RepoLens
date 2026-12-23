@@ -1,6 +1,6 @@
 # RepoLens — AI Codebase X-Ray
 
-Understand unfamiliar multi-language codebases before changing them. RepoLens is a local-first static analysis tool: upload a ZIP, inspect file and function relationships, locate circular imports, estimate potential change impact and export architecture reports. Uploaded source is never executed.
+Understand unfamiliar multi-language codebases before changing them. RepoLens is a local-first static analysis tool: select a source folder or upload a ZIP, inspect file and function relationships, locate circular imports, estimate potential change impact and export architecture reports. Uploaded source is never executed.
 
 ![RepoLens upload workspace](docs/screenshots/01-landing.png)
 
@@ -8,7 +8,8 @@ Understand unfamiliar multi-language codebases before changing them. RepoLens is
 
 ## Features
 
-- Safe in-memory ZIP reading and bounded analysis worker.
+- Select a project folder: browser-side source filtering automatically excludes datasets, virtual environments, generated files and other ignored files.
+- ZIP archives up to 250 MiB, streamed to temporary disk storage, with bounded source-only reading and analysis.
 - Python AST metadata plus Tree-sitter JavaScript, JSX, TypeScript and TSX parsing; HTML/CSS and selected JSON configuration references.
 - Mixed-language graphs and per-language file filtering, including browser extension manifest references.
 - Conservative import resolution and function-call candidates with explicit unresolved status.
@@ -46,7 +47,7 @@ Start the same-origin local server:
 .\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Open **http://127.0.0.1:8000** in your browser. Click **Try example** for the web project, **Try Python sample** for the Python demo, or choose a ZIP. Use Ctrl+C in the terminal to stop the server.
+Open **http://127.0.0.1:8000** in your browser. Click **Try example** for the web project, **Try Python sample** for the Python demo, or choose **Choose folder** (recommended) or **Choose ZIP**. Folder selection can handle a project much larger than 250 MiB because non-source files are skipped before upload. ZIP archives can be up to 250 MiB; limits still apply to source analysis (1,000 supported files, 32 MiB total, 2 MiB per source file). Use Ctrl+C in the terminal to stop the server.
 
 Alternatively run `setup.ps1` (defaults to Python 3.13; use `-PythonVersion 3.12` when needed) then `start.ps1` if PowerShell script execution is allowed. The manual commands above do not require changing execution policy.
 

@@ -2,9 +2,9 @@
 
 ```mermaid
 flowchart TD
-  U[React workspace] -->|Raw ZIP over local HTTP| API[FastAPI]
+  U[React workspace / source-only folder ZIP] -->|Raw ZIP over local HTTP| API[FastAPI / temporary ZIP]
   API -->|Bounded bytes and timeout| W[Disposable Python worker]
-  W --> Z[ZIP validation / read in memory]
+  W --> Z[ZIP validation / bounded source reads]
   Z --> A[Python AST and web parser dispatch]
   A --> I[Python module / JS lexical and path index]
   I --> R[Import / path / call resolution]
@@ -52,3 +52,7 @@ flowchart TD
 - `web_parser.py`: HTMLParser file references, Tree-sitter CSS @imports, selected JSON manifest/package metadata.
 - `web_resolver.py`: exact/unambiguous file paths and explicit export-based call candidates.
 - Result schema 1.1 adds a language to each module and a repository-level language count. Web edge records include reference kinds. Config references may carry a field path and a null source line if not uniquely located.
+
+## Source-folder input (v0.3.0)
+
+The browser checks file names and sizes before reading source; ignored files are not included in the stored ZIP it builds. CRC32 and standard ZIP headers preserve paths and bytes for the existing server-side validation. The API streams the compressed ZIP into a temporary file, hands its path to the isolated parser worker, and removes the temporary file after analysis. Only eligible source members are ever decompressed. Skipped counts from folder selection are included in analysis warnings. Both workflows use the same static parsers and graph pipeline.

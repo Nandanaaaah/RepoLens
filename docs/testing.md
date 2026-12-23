@@ -39,3 +39,13 @@ A ZIP containing RepoLens's backend Python source, backend tests and the minimal
 - Browser smoke test passed both real demo workflows, language filtering, Python and mixed JS/TS/HTML ZIP uploads, module selection, call resolution, graph inspection, impact and circular reports, exports, responsive landing. Zero browser JavaScript errors.
 - The web example yielded 10 files in 5 formats, 12 reference edges, 6 function definitions, 6 resolved call sites and 2 unresolved calls.
 - Successfully downloaded prebuilt Windows 64-bit CPython 3.13 wheels of tree-sitter 0.26.1, tree-sitter-javascript 0.25.0, tree-sitter-typescript 0.23.2, and tree-sitter-css 0.25.0. Actual Windows/Python 3.13 execution is still unverified.
+
+## v0.3.0 folder and large ZIP release
+
+- **70 pytest tests passed** (Python 3.12.16 on Linux; two third-party deprecation warnings).
+- A real 25 MiB ZIP, larger than the previous 20 MiB limit, analysed successfully through the local API.
+- A ZIP containing a 101 MiB declared satellite image was analysed with a test guard confirming that the image and virtual environment file were never opened or decompressed.
+- Oversize ZIP rejection provides the folder alternative, and folder skip counts appear in the results.
+- Full Chromium/Playwright smoke suite passed, including previous Python and mixed-language ZIP uploads, demos, graph interactions, inspector, calls, impact, circular report, exports, and mobile landing.
+- A synthetic ForestWatch-style directory exceeding 263 MiB was selected through the browser folder picker. Only two eligible Python files were uploaded (request body under 2 KiB); four irrelevant/oversized files were skipped and nested source paths were preserved. No browser JavaScript errors were recorded.
+- Windows runtime and the user's actual ForestWatch-AI repository remain untested.

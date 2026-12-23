@@ -1,5 +1,5 @@
 """Optional Playwright end-to-end check. Run from repository root."""
-import io, os, subprocess, sys, time, zipfile
+import io, os, subprocess, sys, time, tempfile, zipfile
 from pathlib import Path
 import httpx
 from playwright.sync_api import sync_playwright
@@ -85,7 +85,7 @@ try:
         with zipfile.ZipFile(buffer,"w") as z:
             z.writestr("a.py","import b\nb.fn()\n")
             z.writestr("b.py","def fn(): pass\n")
-        page.locator("input[type=file]").set_input_files({"name":"browser-test.zip","mimeType":"application/zip","buffer":buffer.getvalue()})
+        page.get_by_label("Repository ZIP").set_input_files({"name":"browser-test.zip","mimeType":"application/zip","buffer":buffer.getvalue()})
         page.get_by_role("heading",name="Repository overview").wait_for()
         page.locator(".react-flow__node").first.wait_for()
         assert page.locator(".react-flow__node").count()==2
@@ -100,7 +100,7 @@ try:
             z.writestr("index.html",'<script type="module" src="a.js"></script>')
             z.writestr("a.js",'import {fn} from "./b.ts"; fn();')
             z.writestr("b.ts","export function fn(): void {}")
-        page.locator("input[type=file]").set_input_files({"name":"mixed-browser-test.zip","mimeType":"application/zip","buffer":js_buffer.getvalue()})
+        page.get_by_label("Repository ZIP").set_input_files({"name":"mixed-browser-test.zip","mimeType":"application/zip","buffer":js_buffer.getvalue()})
         page.get_by_role("heading",name="Repository overview").wait_for()
         page.locator(".react-flow__node").first.wait_for()
         assert page.locator(".react-flow__node").count()==3
@@ -109,6 +109,33 @@ try:
         page.get_by_role("tab",name="Calls").click()
         assert page.locator(".pill.resolved").count()==1
         print("PASS: actual mixed-language ZIP upload and JS-to-TS call resolution.")
+        page.get_by_role("button",name="New analysis").click()
+        page.get_by_role("button",name="Choose folder").wait_for()
+        with tempfile.TemporaryDirectory() as root:
+            folder = Path(root) / "ForestWatch-AI"
+            (folder / "data").mkdir(parents=True)
+            (folder / "venv").mkdir()
+            (folder / "scripts").mkdir()
+            (folder / "scripts" / "main.py").write_text("from scripts.helper import run\nrun()")
+            (folder / "scripts" / "helper.py").write_text("def run(): pass")
+            (folder / "venv" / "ignored.py").write_text("not analysed")
+            (folder / ".env").write_text("SECRET=ignored")
+            (folder / "oversized.py").write_bytes(b" " * (3 * 1024**2))
+            # The whole folder exceeds the new ZIP cap, but the browser must
+            # never read or upload the binary. A sparse fixture is cheap to create.
+            with (folder / "data" / "satellite.tif").open("wb") as f:
+                f.truncate(260 * 1024**2)
+            with page.expect_response(lambda r: "/api/analyses?name=" in r.url) as response:
+                page.get_by_label("Repository folder").set_input_files(str(folder))
+            result = response.value.json()
+            assert result["stats"]["modules"] == 2, result
+            assert result["stats"]["skipped"] == 4, result
+            assert sorted(m["path"] for m in result["modules"]) == ["scripts/helper.py","scripts/main.py"]
+            assert response.value.request.sizes()["requestBodySize"] < 2048
+            page.get_by_role("heading",name="Repository overview").wait_for()
+            page.get_by_text("4 files skipped",exact=True).wait_for()
+            print("PASS: 263+ MiB ForestWatch-style folder, source-only upload <2 KiB, four ignored files, paths preserved.")
+        assert not errors,errors
         print("Browser JS errors:",errors)
         page.get_by_role("button",name="New analysis").click()
         page.set_viewport_size({"width":390,"height":844})

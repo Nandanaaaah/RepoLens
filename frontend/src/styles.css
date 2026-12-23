@@ -5,3 +5,11 @@
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}.spinner{animation:none}}
 /* Compact semantic language indicators for mixed repositories. */
 .language-mark{display:inline-flex;align-items:center;gap:5px;font-size:10px;color:var(--language-color);white-space:nowrap;font-weight:550}.language-mark i{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--language-color);flex-shrink:0}.supported-languages{display:flex;flex-wrap:wrap;gap:8px 13px;padding:11px 1px 0}.supported-languages .language-mark{font-size:11px}.sample-actions{display:flex;gap:18px;flex-wrap:wrap;margin-top:19px}.repo-languages{display:flex;flex-wrap:wrap;gap:5px 10px;margin-top:9px}.repo-languages>span{display:flex;align-items:center;gap:4px;color:#a6b29b}.repo-languages b{font-size:10px;font-weight:500}.node-meta{display:flex;gap:6px;align-items:center;padding-left:0;white-space:nowrap;justify-content:space-between}.node-meta .language-mark{font-size:10px}.inspect-heading .language-mark{margin-top:4px}.language-filter{margin:1px 10px 6px}.language-filter select{width:100%;background:#171f14;color:#c2ccba;border:1px solid #34452b;padding:6px 8px;border-radius:6px;font-size:11px;outline-offset:3px}.file .file-language{flex-shrink:0;margin-left:auto;font-size:8px;opacity:.9}.file .file-cycle{margin-left:0}.sample-actions .text-button{font-size:12px}
+
+/* Source-only folder selection */
+.dropzone{display:flex;flex-direction:column;align-items:stretch;gap:11px}
+.upload-description{display:flex;align-items:center;gap:12px}
+.upload-actions{display:flex;gap:8px;flex-wrap:wrap}
+.dropzone .upload-actions .button{margin:0;width:auto;flex:1;justify-content:center}
+.dropzone .upload-hint{margin:0;font-size:11px;line-height:1.5;color:#9da998}
+@media(max-width:390px){.upload-actions{flex-direction:column}}

@@ -20,7 +20,7 @@ To predict files worth reviewing after changing a module, traverse the graph in 
 
 ## 5. Security
 
-The ZIP reader validates paths, rejects traversal and links, checks metadata and reads bounded bytes in memory. It never extracts uploaded code. AST parsing runs in a child process that is terminated on timeout.
+The ZIP reader validates paths, rejects traversal and links, checks metadata and reads bounded source bytes in memory from a temporary compressed ZIP. It never extracts uploaded code. AST parsing runs in a child process that is terminated on timeout.
 
 ## Interview questions
 
@@ -38,7 +38,7 @@ The ZIP reader validates paths, rejects traversal and links, checks metadata and
 ## Resume description
 
 RepoLens — AI Codebase X-Ray | Python, AST, Tree-sitter, NetworkX, FastAPI, React, React Flow  
-Built a local static-analysis workbench that parses mixed Python and web-language ZIP repositories without executing source, resolves supported import and call relationships, visualizes dependency graphs, identifies strongly connected components and estimates change impact through reverse graph traversal. Added evidence-linked module inspection, secure archive limits and portable reports.
+Built a local static-analysis workbench that parses mixed Python and web-language repositories from folders or ZIPs without executing source, resolves supported import and call relationships, visualizes dependency graphs, identifies strongly connected components and estimates change impact through reverse graph traversal. Added evidence-linked module inspection, secure archive limits and portable reports.
 
 ## Explaining the multi-language upgrade
 
