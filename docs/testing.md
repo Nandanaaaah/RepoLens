@@ -27,3 +27,7 @@ Screenshots in `docs/screenshots/` are captured from the running application, wi
 ## Not verified
 
 Live local Ollama model generation, actual Windows host execution, high-concurrency/public deployment and large real-world repositories. The Python test client emitted two dependency deprecation warnings; they do not invalidate tests. Static-analysis approximations are documented in limitations.
+
+## Self-analysis
+
+A ZIP containing RepoLens's backend Python source, backend tests and the minimal demo was analyzed directly using the core pipeline. It produced 20 modules, 19 internal dependency edges, 87 function/method definitions, 3 classes, 541 call sites (96 resolved, 357 unresolved, 88 external), and no parse errors in approximately 0.031 seconds in this environment. This is not a scalability benchmark.

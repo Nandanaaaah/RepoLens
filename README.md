@@ -93,3 +93,13 @@ This release is local-only, not a public multi-user deployment. The worker never
 ## Roadmap
 
 Public GitHub repository URLs, further languages, richer symbol resolution, secure multi-user deployment, embeddings and repository Q&A.
+
+## Git history
+
+The downloadable release includes a sibling `RepoLens-history.bundle` containing the local development commits. To preserve that history when preparing a GitHub repository, clone the bundle into a new folder:
+
+```powershell
+git clone .\RepoLens-history.bundle RepoLens-source
+```
+
+Then add your own empty GitHub repository as a remote and push when ready. The bundle contains source and documentation, not generated frontend build output. The release ZIP includes the built frontend separately in the RepoLens folder. A project license has not been selected; choose the license before publishing. Third-party frontend notices are included.
