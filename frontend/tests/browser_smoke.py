@@ -28,6 +28,25 @@ try:
         page.get_by_role("button",name="Try example").click()
         page.get_by_role("heading",name="Repository overview").wait_for(timeout=15000)
         page.locator(".react-flow__node").first.wait_for()
+        page.wait_for_timeout(550)
+        assert page.locator(".react-flow__node").count()==10
+        assert page.locator(".react-flow__edge").count()==12
+        page.get_by_label("Filter files by language").select_option("TypeScript")
+        assert page.locator(".file").count()==2
+        page.locator(".file").filter(has_text="messages.ts").click()
+        page.get_by_role("heading",name="messages.ts",exact=True).wait_for()
+        page.get_by_role("tab",name="Calls").click()
+        assert page.get_by_text("trimName()",exact=True).is_visible()
+        assert page.locator(".pill.resolved").count()==1
+        page.get_by_label("Filter files by language").select_option("all")
+        page.get_by_role("tab",name="Overview").click()
+        page.locator(".file").filter(has_text="main.js").click()
+        page.get_by_role("heading",name="main.js",exact=True).wait_for()
+        page.screenshot(path=ROOT/"docs/screenshots/05-web-workspace.png")
+        page.get_by_role("button",name="New analysis").click()
+        page.get_by_role("button",name="Try Python sample").click()
+        page.get_by_role("heading",name="Repository overview").wait_for(timeout=15000)
+        page.locator(".react-flow__node").first.wait_for()
         page.wait_for_timeout(700)
         print("Demo nodes:",page.locator(".react-flow__node").count(), "edges:",page.locator(".react-flow__edge").count())
         assert page.locator(".react-flow__node").count()==10
@@ -73,7 +92,23 @@ try:
         page.locator(".react-flow__node").filter(has_text="b.py").click()
         page.get_by_role("heading",name="b.py",exact=True).wait_for()
         assert not errors,errors
-        print("PASS: sample graph, search, inspector, source, calls, impact, cycle report, JSON/HTML downloads, real ZIP upload and graph node selection.")
+        print("PASS: web demo and language filter, Python regression graph, search, inspector, source, calls, impact, cycle report, JSON/HTML downloads, real Python ZIP upload and graph node selection.")
+        page.get_by_role("button",name="New analysis").click()
+        page.get_by_role("heading",name="See through your codebase.").wait_for()
+        js_buffer=io.BytesIO()
+        with zipfile.ZipFile(js_buffer,"w") as z:
+            z.writestr("index.html",'<script type="module" src="a.js"></script>')
+            z.writestr("a.js",'import {fn} from "./b.ts"; fn();')
+            z.writestr("b.ts","export function fn(): void {}")
+        page.locator("input[type=file]").set_input_files({"name":"mixed-browser-test.zip","mimeType":"application/zip","buffer":js_buffer.getvalue()})
+        page.get_by_role("heading",name="Repository overview").wait_for()
+        page.locator(".react-flow__node").first.wait_for()
+        assert page.locator(".react-flow__node").count()==3
+        assert page.locator(".react-flow__edge").count()==2
+        page.locator(".file").filter(has_text="a.js").click()
+        page.get_by_role("tab",name="Calls").click()
+        assert page.locator(".pill.resolved").count()==1
+        print("PASS: actual mixed-language ZIP upload and JS-to-TS call resolution.")
         print("Browser JS errors:",errors)
         page.get_by_role("button",name="New analysis").click()
         page.set_viewport_size({"width":390,"height":844})
