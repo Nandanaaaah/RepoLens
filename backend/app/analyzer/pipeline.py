@@ -8,6 +8,7 @@ from .js_parser import parse_js
 from .web_parser import parse_html, parse_css, parse_config
 from .web_resolver import resolve_web_imports, resolve_web_calls
 from collections import Counter
+from ..config import HOSTED
 from .graph_engine import build_graph, impact
 from ..services.explanations import explain_module
 
@@ -29,7 +30,7 @@ def analyze_repository(data, name="repository"):
         else:
             mod = parse_config(path, source)
         evidence_count += sum(len(mod[k]) for k in ("functions", "imports", "calls", "classes"))
-        if evidence_count > 40_000:
+        if evidence_count > (12_000 if HOSTED else 40_000):
             raise ArchiveError("Repository contains too many syntax relationships to analyze safely.")
         modules.append(mod)
     python_modules = [m for m in modules if m["language"] == "Python"]

@@ -19,6 +19,17 @@ Understand unfamiliar multi-language codebases before changing them. RepoLens is
 - Deterministic evidence descriptions; optional localhost Ollama fact ranking.
 - JSON and offline HTML architecture exports (source bodies excluded).
 
+## Deploy the online edition (free Render plan)
+
+A Dockerfile and Render Blueprint are included. The hosted edition serves the same UI and real analysis API at one HTTPS address. Select the free web-service plan; do not add paid services or payment options.
+
+1. Sign in to [Render](https://dashboard.render.com/) with GitHub and choose **New → Blueprint**.
+2. Select the RepoLens repository and its deployment branch. Render reads `render.yaml`.
+3. Review the plan: one free Docker web service, without a database. Deploy.
+4. When the service is live, open the assigned HTTPS address and try either bundled demo.
+
+Free service startup and availability are subject to the hosting provider's limits. The first request after inactivity may take a minute. For public mode, source uploads require consent: only submit non-sensitive code you have permission to upload. The browser filters irrelevant files for folder input. The hosted service permits 50 MiB ZIPs, 300 supported source files, 8 MiB total source and 1 MiB per source file. Results are session-scoped, temporary (up to ten minutes, and may be evicted earlier), and the local Ollama endpoint is disabled. For confidential code or full local limits, use the local installation below.
+
 ## Requirements
 
 Python 3.12 (tested) or Python 3.13 (Windows parser wheels verified; run locally to confirm). Node.js 20+ and npm are needed to rebuild the frontend. A prebuilt frontend is included in the downloadable release; no paid API keys are required.
@@ -91,7 +102,7 @@ Not needed for analysis. Install a local model separately if desired, start Olla
 
 ## Privacy and scope
 
-This release is local-only, not a public multi-user deployment. The worker never executes uploaded source; the API is bound to loopback, and results are held temporarily in memory. A static graph cannot guarantee runtime behavior or breaking changes. Sensitive data can exist inside Python code and metadata even after filename filters. Review uploads and reports accordingly.
+The local edition binds to loopback. The hosted edition is a shared, resource-limited demonstration service; it is not a hardened production multi-tenant platform. It never executes uploaded source; results are session-scoped and held temporarily in memory. A static graph cannot guarantee runtime behavior or breaking changes. Sensitive data can exist inside Python code and metadata even after filename filters. Review uploads and reports accordingly.
 
 ## Roadmap
 

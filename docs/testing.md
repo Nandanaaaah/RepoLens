@@ -49,3 +49,18 @@ A ZIP containing RepoLens's backend Python source, backend tests and the minimal
 - Full Chromium/Playwright smoke suite passed, including previous Python and mixed-language ZIP uploads, demos, graph interactions, inspector, calls, impact, circular report, exports, and mobile landing.
 - A synthetic ForestWatch-style directory exceeding 263 MiB was selected through the browser folder picker. Only two eligible Python files were uploaded (request body under 2 KiB); four irrelevant/oversized files were skipped and nested source paths were preserved. No browser JavaScript errors were recorded.
 - Windows runtime and the user's actual ForestWatch-AI repository remain untested.
+
+## v0.4.0 hosted edition
+
+- Local regression suite: 70 passed, 5 hosted-specific tests skipped.
+- Hosted suite: 5 passed, covering secure cookies, explicit hosted upload consent, separate visitors, owned report access/deletion, hosted demos, disabled Ollama, cross-site request rejection, archive limit, rate limit and per-session replacement.
+- Full local browser smoke suite passed again with unchanged local limits and no browser JavaScript errors.
+- Hosted Chromium smoke test against a TLS-enabled local server passed sample analysis, disabled uploads until consent, actual source-filtered folder submission (60 MiB ignored binary), resolved calls, JSON report download, separate visitor access denial and no JavaScript errors.
+- Vite production build passed.
+- A multi-stage Dockerfile and free Render Blueprint are provided. A Docker daemon and actual Render service were not available for testing in this environment; public cloud deployment, cold starts and capacity still require verification.
+
+Hosted tests:
+```bash
+REPOLENS_HOSTED=1 python -m pytest backend/tests/test_hosted.py -q
+python frontend/tests/browser_hosted_smoke.py
+```

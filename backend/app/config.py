@@ -1,4 +1,5 @@
 """Conservative limits for local, untrusted repository analysis."""
+import os
 from dataclasses import dataclass
 
 @dataclass(frozen=True)
@@ -11,4 +12,9 @@ class Limits:
     source_bytes: int = 32 * 1024 * 1024
     timeout: int = 60
 
-LIMITS = Limits()
+HOSTED = os.getenv("REPOLENS_HOSTED") == "1"
+LOCAL_LIMITS = Limits()
+HOSTED_LIMITS = Limits(archive_bytes=50 * 1024**2, expanded_bytes=8 * 1024**2,
+                       entries=15_000, python_files=300, file_bytes=1024**2,
+                       source_bytes=8 * 1024**2, timeout=40)
+LIMITS = HOSTED_LIMITS if HOSTED else LOCAL_LIMITS

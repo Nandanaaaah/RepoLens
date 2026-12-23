@@ -13,3 +13,6 @@
 .dropzone .upload-actions .button{margin:0;width:auto;flex:1;justify-content:center}
 .dropzone .upload-hint{margin:0;font-size:11px;line-height:1.5;color:#9da998}
 @media(max-width:390px){.upload-actions{flex-direction:column}}
+
+.hosted-consent{display:flex;align-items:flex-start;gap:9px;padding:9px;background:#20291a;border:1px solid #405537;border-radius:6px;color:#c6d4c1;font-size:12px;line-height:1.45}
+.hosted-consent input{flex:none;accent-color:var(--lime);margin:3px 0}

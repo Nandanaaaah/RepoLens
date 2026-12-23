@@ -35,7 +35,8 @@ function record(size, fields) {
   return buffer;
 }
 
-export async function prepareFolder(files, onProgress = () => {}) {
+export async function prepareFolder(files, onProgress = () => {}, limits = {}) {
+  const fileLimit = limits.file_bytes ?? FILE_LIMIT, sourceLimit = limits.source_bytes ?? SOURCE_LIMIT, countLimit = limits.files ?? COUNT_LIMIT;
   const selected = Array.from(files);
   const folder = selected[0]?.webkitRelativePath.split('/')[0];
   if (!folder) throw new Error('Choose a project folder using the folder picker.');
@@ -44,11 +45,11 @@ export async function prepareFolder(files, onProgress = () => {}) {
   for (const file of selected) {
     const path = file.webkitRelativePath;
     if (!path.startsWith(folder + '/') || !supported(path)) { skipped++; continue; }
-    if (file.size > FILE_LIMIT) { skipped++; oversized++; continue; }
+    if (file.size > fileLimit) { skipped++; oversized++; continue; }
     accepted.push({file, path});
     total += file.size;
-    if (accepted.length > COUNT_LIMIT || total > SOURCE_LIMIT) {
-      throw new Error('This folder contains more than 1,000 supported files or 32 MiB of source. Choose a smaller source folder, such as src or scripts.');
+    if (accepted.length > countLimit || total > sourceLimit) {
+      throw new Error('This folder exceeds '+countLimit.toLocaleString()+' supported files or '+sourceLimit/1024**2+' MiB of source. Choose a smaller source folder, such as src or scripts.');
     }
   }
   if (!accepted.length) throw new Error('No eligible source files in this folder. Choose the project root containing Python, JavaScript, TypeScript, HTML, CSS or supported JSON config files.');

@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: repolens
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: REPOLENS_HOSTED
+        value: "1"
