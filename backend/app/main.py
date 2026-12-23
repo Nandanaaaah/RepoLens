@@ -1,0 +1,146 @@
+"""Local FastAPI app. Raw ZIP streaming avoids multipart temporary extraction."""
+import asyncio
+from collections import OrderedDict
+from contextlib import asynccontextmanager
+import io
+import json
+from pathlib import Path
+import subprocess
+import sys
+import time
+import uuid
+import zipfile
+
+from fastapi import FastAPI, HTTPException, Request, Query
+from fastapi.responses import FileResponse, Response
+from fastapi.staticfiles import StaticFiles
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from .config import LIMITS
+from .services.report_generator import export_json, export_html
+from .services.ollama_client import local_explanation
+
+ROOT = Path(__file__).resolve().parents[2]
+app = FastAPI(title="RepoLens", version="0.1.0")
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver", "[::1]"])
+store = OrderedDict()
+analysis_lock = asyncio.Lock()
+TTL = 3600
+MAX_RESULTS = 3
+
+def cleanup():
+    now = time.monotonic()
+    for key in list(store):
+        if now - store[key][0] > TTL:
+            del store[key]
+    while len(store) > MAX_RESULTS:
+        store.popitem(last=False)
+
+def get_result(key):
+    cleanup()
+    if key not in store:
+        raise HTTPException(404, "Analysis expired or not found.")
+    return store[key][1]
+
+def execute_worker(data, name):
+    try:
+        proc = subprocess.run([sys.executable, "-m", "backend.app.worker", name],
+                              input=data, capture_output=True, timeout=LIMITS.timeout,
+                              cwd=ROOT, check=False)
+        if proc.returncode:
+            raise HTTPException(422, "Analysis worker stopped. Repository may exceed parser resource limits.")
+        payload = json.loads(proc.stdout)
+    except subprocess.TimeoutExpired:
+        raise HTTPException(408, "Analysis exceeded the 60 second timeout.")
+    except (ValueError, OSError):
+        raise HTTPException(422, "Could not read the analysis worker result.")
+    if "error" in payload:
+        raise HTTPException(422, payload["error"])
+    return payload["result"]
+
+async def analyze(data, name):
+    if analysis_lock.locked():
+        raise HTTPException(429, "Another analysis is running. Please try again shortly.")
+    async with analysis_lock:
+        result = await asyncio.to_thread(execute_worker, data, name[:120])
+        key = uuid.uuid4().hex
+        result["id"] = key
+        store[key] = (time.monotonic(), result)
+        cleanup()
+        return result
+
+@app.get("/api/health")
+def health():
+    return {"status": "ok", "version": "0.1.0", "mode": "local"}
+
+@app.post("/api/analyses")
+async def upload(request: Request, name: str = Query("repository.zip", max_length=120)):
+    if request.headers.get("content-type", "").split(";")[0] not in {"application/zip", "application/octet-stream", "application/x-zip-compressed"}:
+        raise HTTPException(415, "Send a ZIP archive as application/zip.")
+    length = request.headers.get("content-length")
+    if length and (not length.isdecimal() or int(length) > LIMITS.archive_bytes):
+        raise HTTPException(413, "ZIP exceeds 20 MiB.")
+    content = bytearray()
+    async for chunk in request.stream():
+        if len(content) + len(chunk) > LIMITS.archive_bytes:
+            raise HTTPException(413, "ZIP exceeds 20 MiB.")
+        content.extend(chunk)
+    return await analyze(bytes(content), name.removesuffix(".zip"))
+
+@app.post("/api/demo")
+async def demo():
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for path in sorted((ROOT / "examples" / "shop").rglob("*.py")):
+            archive.write(path, path.relative_to(ROOT / "examples" / "shop"))
+    return await analyze(buffer.getvalue(), "sample-shop")
+
+@app.get("/api/analyses/{key}")
+def result(key: str):
+    return get_result(key)
+
+@app.get("/api/analyses/{key}/modules/{module_id:path}")
+def module(key: str, module_id: str):
+    return find_module(key, module_id)
+
+def find_module(key, module_id):
+    for mod in get_result(key)["modules"]:
+        if mod["id"] == module_id:
+            return mod
+    raise HTTPException(404, "Module not found.")
+
+@app.get("/api/analyses/{key}/impact/{module_id:path}")
+def module_impact(key: str, module_id: str):
+    return find_module(key, module_id)["impact"]
+
+@app.post("/api/analyses/{key}/explain")
+async def explain(key: str, request: Request):
+    data = await request.json()
+    if not isinstance(data, dict) or data.get("consent") is not True:
+        raise HTTPException(400, "Explicit consent is required for local AI.")
+    if not isinstance(data.get("module"), str) or not isinstance(data.get("model"), str):
+        raise HTTPException(422, "Module and model are required.")
+    mod = find_module(key, data["module"])
+    try:
+        return await asyncio.to_thread(local_explanation, mod["explanation"], data["model"])
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+@app.get("/api/analyses/{key}/report")
+def report(key: str, format: str = Query("json", pattern="^(json|html)$")):
+    result = get_result(key)
+    content = export_json(result) if format == "json" else export_html(result)
+    media = "application/json" if format == "json" else "text/html"
+    return Response(content, media_type=media,
+                    headers={"Content-Disposition": f'attachment; filename="repolens-report.{format}"',
+                             "X-Content-Type-Options": "nosniff"})
+
+@app.delete("/api/analyses/{key}")
+def delete(key: str):
+    get_result(key)
+    del store[key]
+    return {"deleted": True}
+
+dist = ROOT / "frontend" / "dist"
+if dist.is_dir():
+    app.mount("/", StaticFiles(directory=dist, html=True), name="frontend")
