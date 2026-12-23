@@ -4,7 +4,7 @@ import re
 import stat
 import tokenize
 import zipfile
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from ..config import LIMITS, Limits
 from .languages import language_for
 
@@ -13,7 +13,8 @@ class ArchiveError(ValueError):
 
 IGNORED = {".git", ".hg", ".svn", ".venv", "venv", "env", "node_modules",
            "__pycache__", ".mypy_cache", ".pytest_cache", "site-packages", "dist",
-           "build", ".tox", ".nox", ".idea", ".aws", ".ssh"}
+           "build", ".tox", ".nox", ".idea", ".aws", ".ssh", ".next", ".nuxt", ".cache",
+           ".ruff_cache", "coverage", ".coverage", ".ipynb_checkpoints", ".turbo"}
 PRIVATE_STEMS = {"credentials", "credential", "secrets", "secret", "passwords",
                  "private_keys", "api_keys", "local_settings", "settings_local"}
 WINDOWS_RESERVED = re.compile(r"^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)", re.I)
@@ -36,16 +37,15 @@ def ignored(path: str) -> bool:
     return (any(p in IGNORED or p.startswith(".env") for p in lowered)
             or PurePosixPath(lowered[-1]).stem in PRIVATE_STEMS)
 
-def read_repository(data: bytes, limits: Limits = LIMITS) -> dict:
-    if len(data) > limits.archive_bytes:
-        raise ArchiveError("ZIP exceeds the 20 MiB upload limit.")
+def read_repository(data: bytes | Path, limits: Limits = LIMITS) -> dict:
     try:
-        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        size = data.stat().st_size if isinstance(data, Path) else len(data)
+        if size > limits.archive_bytes:
+            raise ArchiveError(f"ZIP exceeds {limits.archive_bytes // 1024**2} MiB. Choose the project folder instead.")
+        with zipfile.ZipFile(data if isinstance(data, Path) else io.BytesIO(data)) as archive:
             members = archive.infolist()
             if len(members) > limits.entries:
-                raise ArchiveError("Archive contains too many entries.")
-            if sum(i.file_size for i in members) > limits.expanded_bytes:
-                raise ArchiveError("Archive declares too much expanded data.")
+                raise ArchiveError("ZIP contains too many entries. Choose the project folder instead to skip irrelevant files before upload.")
             names, candidates, warnings = set(), [], []
             skipped = 0
             for info in members:
@@ -71,9 +71,13 @@ def read_repository(data: bytes, limits: Limits = LIMITS) -> dict:
                     continue
                 candidates.append((path, info))
             if len(candidates) > limits.python_files:
-                raise ArchiveError("Archive contains too many supported source files.")
+                raise ArchiveError(f"Repository has more than {limits.python_files:,} supported source files. Choose a smaller source folder.")
             if not candidates:
-                raise ArchiveError("No eligible source files found. Supported: Python, JavaScript, TypeScript, HTML, CSS, manifest.json and package.json.")
+                raise ArchiveError("No eligible source files found. Select the folder containing your actual source (not a data, output, or virtual environment folder). Supported: Python, JavaScript, TypeScript, HTML, CSS, manifest.json and package.json.")
+            # Only eligible source is ever decompressed; ignored datasets do not
+            # count toward the expansion budget.
+            if sum(info.file_size for _, info in candidates) > limits.expanded_bytes:
+                raise ArchiveError("Repository exceeds the supported source size limit. Choose a smaller source folder.")
             # GitHub archives usually contain a single wrapper folder.
             paths = [p for p, _ in candidates]
             root = paths[0].split("/")[0]
@@ -82,7 +86,7 @@ def read_repository(data: bytes, limits: Limits = LIMITS) -> dict:
             files, total = {}, 0
             for path, info in sorted(candidates, key=lambda item: item[0]):
                 if total + info.file_size > limits.source_bytes:
-                    raise ArchiveError("Repository exceeds the 16 MiB source limit.")
+                    raise ArchiveError(f"Repository exceeds the {limits.source_bytes // 1024**2} MiB source limit. Choose a smaller source folder.")
                 with archive.open(info) as member:
                     raw = member.read(min(limits.file_bytes, limits.source_bytes - total) + 1)
                     if len(raw) != info.file_size or len(raw) > limits.file_bytes:

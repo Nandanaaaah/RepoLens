@@ -1,6 +1,7 @@
 """Run untrusted parsing in a disposable subprocess with no code execution."""
 import json
 import sys
+from pathlib import Path
 from .analyzer.pipeline import analyze_repository
 from .analyzer.archive_reader import ArchiveError
 from .config import LIMITS
@@ -14,7 +15,7 @@ def main():
             resource.setrlimit(resource.RLIMIT_CPU, (55, 60))
         except (ImportError, OSError, ValueError):
             pass
-        data = sys.stdin.buffer.read(LIMITS.archive_bytes + 1)
+        data = Path(sys.argv[2]) if len(sys.argv) > 2 else sys.stdin.buffer.read(LIMITS.archive_bytes + 1)
         result = analyze_repository(data, sys.argv[1] if len(sys.argv)>1 else "repository")
         output = json.dumps({"result": result}, ensure_ascii=True)
         if len(output) > 64 * 1024**2:

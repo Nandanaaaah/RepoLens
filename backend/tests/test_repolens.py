@@ -163,3 +163,56 @@ def test_local_ai_consent():
     with TestClient(app) as c:
         key=c.post("/api/demo").json()["id"]
         assert c.post(f"/api/analyses/{key}/explain",json={"module":"shop/main.py","model":"llama3.2"}).status_code==400
+
+def test_large_ignored_data_is_not_decompressed(tmp_path, monkeypatch):
+    path = tmp_path / "satellite-repo.zip"
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("ForestWatch/scripts/main.py", "print('static only')")
+        z.writestr("ForestWatch/data/satellite.tif", b"0" * (101 * 1024**2))
+        z.writestr("ForestWatch/venv/lib.py", "ignored")
+    original_open = zipfile.ZipFile.open
+    def source_only(self, member, *args, **kwargs):
+        name = member.filename if isinstance(member, zipfile.ZipInfo) else member
+        assert name.endswith("scripts/main.py"), f"Unexpected decompression: {name}"
+        return original_open(self, member, *args, **kwargs)
+    monkeypatch.setattr(zipfile.ZipFile, "open", source_only)
+    result = read_repository(path)
+    assert result["files"] == {"scripts/main.py": "print('static only')"}
+    assert result["skipped"] == 2
+
+
+def test_real_zip_above_old_upload_limit(tmp_path):
+    path = tmp_path / "larger-than-20mib.zip"
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_STORED) as z:
+        z.writestr("main.py", "import helper\nhelper.run()")
+        z.writestr("helper.py", "def run(): pass")
+        z.writestr("data/imagery.tif", b"\0" * (25 * 1024**2))
+    assert path.stat().st_size > 20 * 1024**2
+    with TestClient(app) as client, path.open("rb") as body:
+        response = client.post("/api/analyses?name=forest.zip", content=body.read(),
+                               headers={"Content-Type": "application/zip"})
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["stats"]["modules"] == 2
+    assert result["stats"]["skipped"] == 1
+    assert result["stats"]["resolved_calls"] == 1
+
+
+def test_zip_limit_explains_folder_alternative():
+    with TestClient(app) as client:
+        response = client.post("/api/analyses", content=b"test", headers={
+            "Content-Type": "application/zip", "Content-Length": str(LIMITS.archive_bytes+1)})
+    assert response.status_code == 413
+    assert "project folder" in response.json()["detail"]
+
+
+def test_folder_prefilter_counts_are_reported():
+    with TestClient(app) as client:
+        response = client.post("/api/analyses?name=forest.zip&prefiltered=42&oversized=1",
+                               content=archive({"repository/main.py": "pass"}),
+                               headers={"Content-Type": "application/zip"})
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["stats"]["skipped"] == 42
+    assert "42 files" in result["warnings"][0]
+    assert "1 supported source" in result["warnings"][1]
